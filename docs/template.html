@@ -14,8 +14,14 @@ canvas{display:block;width:100%;height:auto}button,select{border-radius:8px;bord
 .controls{justify-content:flex-start;margin-top:16px;gap:9px}input{flex:1;min-width:100px;accent-color:#097363;cursor:pointer}
 footer{margin:20px 0;color:#516370;font-size:14px}code{color:#476271}#pair{margin-top:16px}small{font-size:12px;letter-spacing:1px;color:#567;display:block}
 @media(max-width:670px){main{grid-template-columns:1fr}nav{font-size:14px}body{padding-top:12px}.row{padding:6px 12px}input{order:4;flex-basis:100%}p{font-size:14px;margin-bottom:10px}.controls{position:sticky;bottom:0;background:#f5f6f2;padding:7px 0}}
+#browse{margin-top:18px}summary{cursor:pointer;font-weight:650;color:#116954}
+#tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+#tiles b{text-align:center;font-size:clamp(10px,1.6vw,16px);align-self:end}
+#tiles button{padding:3px;font-size:clamp(10px,1.5vw,14px);font-variant-numeric:tabular-nums}
+#tiles button[aria-current=true]{border-color:#007353;box-shadow:inset 0 0 0 2px #007353;background:#e2f5ee}
 </style>
 <nav><b>Push<span>Pairs</span></b><a href="https://github.com/ZiliTang/PushPairs">Source &amp; benchmark ↗</a></nav>
+<details id="browse" hidden><summary>Choose a scene from the README grid</summary><div id="tiles"></div></details>
 <header><h1 id="title"></h1><select id="pair" aria-label="Example"></select></header>
 <p id="description"></p>
 <main>
@@ -33,6 +39,8 @@ function draw(canvas,r,t){
  const ctx=canvas.getContext('2d'),scene=r.initial,[W,H]=scene.size, frames=r.frames;
  const scale=Math.min(975/W,645/H), i=Math.min(Math.floor(t),frames.length-1);
  const f=frames[i];
+ let target=0;
+ const colors=scene.objects.map(o=>o.goal?palette[target++%palette.length]:['#d2d6d8','#656c77']);
  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,1040,700);
  ctx.setTransform(scale,0,0,-scale,(1040-W*scale)/2,(700+H*scale)/2);
  ctx.lineJoin='round';ctx.lineCap='round';
@@ -45,7 +53,7 @@ function draw(canvas,r,t){
  ctx.strokeStyle='#253949';ctx.lineWidth=.054;ctx.strokeRect(0,0,W,H);
  function goals(top){
   scene.objects.forEach((o,k)=>{
-   if(!o.goal)return;const g=o.goal,[x,y]=g.center,c=palette[k%4];
+   if(!o.goal)return;const g=o.goal,[x,y]=g.center,c=colors[k];
    if(g.kind=='circle')circle(x,y,g.radius);else{const [a,b]=g.half;ctx.beginPath();ctx.rect(x-a,y-b,2*a,2*b)}
    if(top){ctx.strokeStyle=c[1];ctx.lineWidth=.026;ctx.setLineDash([.053,.052]);ctx.stroke();ctx.setLineDash([])}
    else {ctx.fillStyle=c[0]+'8b';ctx.fill()}
@@ -57,7 +65,7 @@ function draw(canvas,r,t){
    ctx.beginPath();ctx.moveTo(...frames[j-1][0]);ctx.lineTo(...frames[j][0]);ctx.stroke()
  }
  scene.objects.forEach((o,k)=>{
-  const [x,y,a]=f[k+1],c=o.goal?palette[k%4]:['#d2d6d8','#656c77'];
+  const [x,y,a]=f[k+1],c=colors[k];
   ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.lineWidth=.023;
   ctx.strokeStyle=c[1];ctx.fillStyle=c[0];for(const p of o.parts){poly(p);ctx.stroke()}for(const p of o.parts){poly(p);ctx.fill()}
   ctx.restore()
@@ -78,9 +86,28 @@ function paint(t){
 function hold(v){paused=v;$('play').textContent=v?'Play':'Pause'}
 function select(i){
  const c=cases[i];current=i;$('title').textContent=c.title;$('description').textContent=c.description;$('scene').textContent=c.id;
- $('pair').value=i;cards.forEach((el,j)=>el.querySelector('b').textContent=c.items[j].label);
+ $('pair').value=i;cards.forEach((el,j)=>el.querySelector('b').textContent=c.items[j].label+(c.showcase===j?' · In grid':''));
+ for(const button of $('tiles').querySelectorAll('button'))button.setAttribute('aria-current',String(+button.value===i));
  max=Math.max(...c.items.map(r=>r.frames.length-1));$('slider').max=max;
  time=0;paint(0);hold(matchMedia('(prefers-reduced-motion: reduce)').matches)
+}
+if(cases.some(c=>c.showcase!=null)){
+ $('browse').hidden=false;
+ for(const name of ['Rearrangement','Multiple goals','Movable obstacles','Narrow passages']){
+  const heading=document.createElement('b');heading.textContent=name;$('tiles').append(heading)
+ }
+ cases.forEach((c,i)=>{
+  if(c.showcase==null)return;
+  const button=document.createElement('button'),canvas=document.createElement('canvas');
+  canvas.width=416;canvas.height=280;
+  const source=document.createElement('canvas');source.width=1040;source.height=700;
+  draw(source,c.items[c.showcase],0);
+  canvas.getContext('2d').drawImage(source,0,0,416,280);
+  button.value=i;button.title=c.title;button.setAttribute('aria-label',c.title);
+  button.append(canvas,String(i+1));
+  button.onclick=()=>{select(i);$('browse').open=false;$('browse').querySelector('summary').focus()};
+  $('tiles').append(button)
+ })
 }
 cases.forEach((c,i)=>$('pair').add(new Option((i+1)+' / '+cases.length+'   '+c.title,i)));
 $('pair').onchange=e=>select(+e.target.value);

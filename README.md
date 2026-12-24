@@ -1,20 +1,29 @@
-# PushPairs
+# PushPairs · One Python policy for 2D pushing
 
-**One robot. Same starting scene. Two different assignments.** Can a pushing policy solve both?
+**Give the robot a map, the objects to move and a goal region for each.** The same program decides what to push first, where to make space and how to turn a long object through a tight opening.
 
 [中文说明](README.zh-CN.md) · [Download the interactive replay](https://github.com/ZiliTang/PushPairs/raw/refs/heads/main/docs/index.html?download=1) · [Protocol and policy API](docs/protocol.md) · [Episode results](results/reference.csv)
 
-![Two rollouts from the same single-file channel. The robot empties it and parks the objects in different orders.](docs/shuffle.gif)
+![24 simulated runs of one pushing policy. Each column shows six examples of rearrangement, multi-object delivery, moving obstacles or navigating narrow passages.](docs/grid.gif)
 
-The green disk can only push. Each colored body must end up inside the dashed region of the same color. The bodies cannot pass each other inside this corridor. Watch which one the robot sends back in first when the goals change.
+The **green disk** can only push. Each colored piece must fit entirely inside its matching dashed target. Light gray pieces can move. Dark walls stay fixed.
 
-PushPairs is a **2D rigid-body manipulation benchmark** with 1,596 pairs, 3,192 episodes and 1,436 distinct physical starts. It includes a CPU simulator, randomized scene generators, a frozen test set, a Python policy interface, and a reference planner developed by **GPT-6.3 Astra (high)**. The planner uses geometric reasoning and forward simulation. Running it requires no model, API key, or GPU.
+[Download the interactive viewer](https://github.com/ZiliTang/PushPairs/raw/refs/heads/main/docs/index.html?download=1) and open it locally. Open **Choose a scene from the README grid** and click a thumbnail to compare **two assignments from the same start**. The grid shows 24 selected successes, each scaled to the same playback duration. The viewer uses a shared clock for each pair and includes two additional comparisons showing failures.
+
+## What one program can do
+
+| Watch the columns from left to right | What to look for |
+|---|---|
+| **Rearrangement** | Pieces cannot pass in a single-file channel. The robot pushes them out, parks them and reloads them in a new order. |
+| **Multiple goals** | Up to four pieces need to be in place at once. A delivery can block the next one. |
+| **Movable obstacles** | The robot can push a loose piece out of a doorway or make room among irregular polygons. |
+| **Narrow passages** | A long bar has to turn before it fits. Other maps have angled openings, staggered gaps and two-way traffic. |
+
+All 24 runs use **Astra v8**, developed by GPT-6.3 Astra (high). The [Python policy](astra/policy.py) calls a C++17 planner that reasons about geometry and simulates candidate pushes on the CPU. The program uses the full physical state and known dynamics. It runs without task IDs, model weights, API keys or a GPU.
 
 ## Try it
 
-For a quick tour, download [docs/index.html](docs/index.html) and open the file in a browser. It is self-contained and includes seven synchronized comparisons, playback controls and a failure case. The animations replay simulated states. Playback is accelerated.
-
-To run both assignments yourself, use Linux x86-64, Python 3.11, g++ with C++17, and GNU patch. From a checkout:
+To run both assignments yourself, use Linux x86-64, Python 3.11, g++ with C++17, and GNU patch. Run these commands from the project root.
 
 ```bash
 python3.11 -m venv .venv
@@ -38,9 +47,61 @@ python benchmark.py --suite all --jobs 4 --out runs/all.csv
 python -m unittest discover -s tests -v
 ```
 
-## What changes between runs?
+### Use the policy from Python
 
-The robot, velocities, walls and bodies stay exactly the same. Each rollout starts from scratch with its own goal assignment. A pair scores one only if **both** rollouts succeed under the same policy. The evaluator also reports individual successes and CPU timeouts.
+After building, run this from the project root. Each call to `act` takes the current observation and returns the disk's desired velocity in meters per second.
+
+```python
+from benchmark import ROOT, load_policy, load_suite
+from sim import World
+
+task = next(s for s in load_suite("reorder") if s["id"] == "shuffle3-005")
+scene = task["obs"][0]
+world = World(scene)
+robot = load_policy(ROOT / "build/astra/policy.py")()
+for _ in range(scene["limit"]):
+    if world.success():
+        break
+    vx, vy = robot.act(world.obs())
+    world.step((vx, vy))
+print(world.success())
+```
+
+Change `[0]` to `[1]` to switch assignments. To supply your own scene, replace `scene` with a [scene dictionary](docs/protocol.md#interface). It specifies the map boundaries and fixed walls, the robot's start, and each body's shape, pose, velocity, mass and goal. Goals can be circles or axis-aligned rectangles. Give loose obstacles a goal of `None`.
+
+<details>
+<summary>Try your own map with a movable gate blocker</summary>
+
+Replace the two lines starting with `task =` and `scene =` above with the following code. Two wall segments leave a gap occupied by a movable block. The robot must deliver the other block to a circular target on the right. Try changing the gap width, the obstacle mass or the goal position.
+
+```python
+def box(x, y, half_w, half_h):
+    return [[x-half_w, y-half_h], [x+half_w, y-half_h],
+            [x+half_w, y+half_h], [x-half_w, y+half_h]]
+
+scene = {
+    "size": [6, 4], "step": 0, "limit": 300,
+    "robot": [0.6, 2, 0, 0],
+    "walls": [box(3, 0.7, 0.1, 0.7), box(3, 3.3, 0.1, 0.7)],
+    "objects": [
+        {"parts": [box(0, 0, 0.3, 0.2)], "mass": 1,
+         "state": [1.5, 2, 0, 0, 0, 0],
+         "goal": {"kind": "circle", "center": [5, 2.5], "radius": 0.6}},
+        {"parts": [box(0, 0, 0.2, 0.4)], "mass": 1,
+         "state": [3, 2, 0, 0, 0, 0], "goal": None}
+    ]
+}
+```
+
+</details>
+
+## Why pairs?
+
+PushPairs benchmarks the same policy on **1,596 pairs across nine suites**. The 3,192 episodes use 1,436 distinct physical starts. Within a pair, only the goals change. The policy starts fresh each time and scores a pair only if it solves **both** assignments.
+
+![Two rollouts from one channel. The robot empties it and parks the objects in different orders.](docs/shuffle.gif)
+
+Watch which piece goes back into the channel first when the goals change. In the next pair, the same long bar must pass through a slot and reach two different destinations.
 
 ![A rod rotates to fit through a narrow opening and heads to two different destinations.](docs/slit.gif)
 

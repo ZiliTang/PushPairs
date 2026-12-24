@@ -46,6 +46,32 @@ class BenchmarkTest(unittest.TestCase):
         self.assertEqual(seen["astra"], expected)
         self.assertEqual(seen["blocked"], {k for k in expected if k[0] == "blocked"})
 
+    def test_showcase_sources(self):
+        cases = json.loads((b.ROOT / "results/examples.json").read_text())
+        grid = [case for case in cases if "showcase" in case]
+        self.assertEqual(len(grid), 24)
+        self.assertEqual(len({case["id"] for case in grid}), 24)
+        scenes = {
+            row["id"]: row["obs"] for name in b.SUITES for row in b.load_suite(name)
+        }
+        with open(b.ROOT / "results/reference.csv") as stream:
+            reference = {
+                (r["pair"], int(r["goal"])): r
+                for r in csv.DictReader(stream)
+                if r["policy"] == "astra"
+            }
+        for case in grid:
+            name = case["id"]
+            self.assertIn(case["showcase"], (0, 1))
+            self.assertEqual(len(case["items"]), 2)
+            for goal, rec in enumerate(case["items"]):
+                row = reference[name, goal]
+                self.assertEqual(rec["initial"], scenes[name][goal])
+                self.assertEqual(rec["final_sha256"], row["final_sha256"])
+                self.assertEqual(rec["steps"], int(row["steps"]))
+                self.assertEqual(rec["result"], row["result"])
+            self.assertEqual(case["items"][case["showcase"]]["result"], "success")
+
     def test_demos_replay(self):
         for case in json.loads((b.ROOT / "results/examples.json").read_text()):
             for rec in case["items"]:
