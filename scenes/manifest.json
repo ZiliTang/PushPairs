@@ -1,0 +1,38 @@
+{
+  "basic": {
+    "pairs": 300,
+    "sha256": "9e74082a8ad9cb41bf19c0db626ebf4791f98d7ea7108cea3fa9a83d65b06a3b"
+  },
+  "precision": {
+    "pairs": 240,
+    "sha256": "ea1bfee1a9795d78eb71dccdf271af1e9df3090b49c3a34704f21a7b84a2fac9"
+  },
+  "coordination": {
+    "pairs": 160,
+    "sha256": "6654c028f29c06b0f82a564f92861fd6548898cf7d0494a75474908dfe7fc28c"
+  },
+  "layouts": {
+    "pairs": 160,
+    "sha256": "047515f0df3025a25c7807115832f61214f068e4fada9527ae140dcfe91fca5d"
+  },
+  "polygons": {
+    "pairs": 240,
+    "sha256": "646925124e95fe3d4529a4ae2459337cba981df2a0755cbaf0f8ce81621abe37"
+  },
+  "passages": {
+    "pairs": 96,
+    "sha256": "4feaaf6e87a1193c0065bed206159409db5928200372d7f426178f3ebbd1e4e6"
+  },
+  "reorder": {
+    "pairs": 144,
+    "sha256": "76d25727a81218b600d6347be62551e6bdd33a0c77d19b4d94a0fb2197a5fd90"
+  },
+  "mixed": {
+    "pairs": 96,
+    "sha256": "e31efe9237f5d1489c1581f5e26d674d9004bda0120fb8d3eb6b25fa81a89cfd"
+  },
+  "blocked": {
+    "pairs": 160,
+    "sha256": "ec089f6e9308d81a22f5812c0e15bf0f1262be61f1d1f926e74f9bd2421360d3"
+  }
+}

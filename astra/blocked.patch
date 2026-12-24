@@ -1,0 +1,25 @@
+--- maneuver.h
++++ maneuver.h
+@@ -51,7 +51,21 @@
+                 for(int k=1;k<(int)ids.size();++k){
+                     if(x(s.b[ids[k-1]].p)>x(s.b[ids[k]].p))inverted=true;
+                 }
+-                if(inverted||!allDocked){
++                bool innerOffTarget=false;
++                for(int i:ids){
++                    if(m.obj[i].miss(s.b[i].stopped())<=0.)continue;
++                    double xi=x(s.b[i].p);
++                    if(xi>0.||xi < -depth)continue;
++                    bool blockedBefore=false,blockedAfter=false;
++                    for(int j:ids)if(i!=j){
++                        double q=x(s.b[j].p);
++                        if(q < -depth||q>0.)continue;
++                        blockedBefore|=q<xi;
++                        blockedAfter|=q>xi;
++                    }
++                    innerOffTarget|=blockedBefore&&blockedAfter;
++                }
++                if(inverted||!allDocked||innerOffTarget){
+                     order=ids;flushing=true;return;
+                 }
+             }
